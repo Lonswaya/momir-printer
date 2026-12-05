@@ -1,6 +1,6 @@
 import io
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
+from unittest.mock import AsyncMock, patch, PropertyMock
 from PIL import Image
 from fastapi.testclient import TestClient
 from momir.ble_printer import PrinterState
