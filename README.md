@@ -55,28 +55,29 @@ The primary version — runs entirely in your browser, no server needed.
 
 ### Run Locally
 
-**macOS/Linux:**
+Requires Node.js 22.12 or later and npm. Build `web/creatures.json` first if it
+needs to be regenerated:
 
 ```bash
-# Build the card database (requires AtomicCards.json from MTGJSON)
+# macOS/Linux (requires AtomicCards.json from MTGJSON)
 python scripts/build_creatures.py
-
-# Serve
-cd web && python3 -m http.server 8080
 ```
-
-**Windows (PowerShell):**
 
 ```powershell
-# Build the card database (requires AtomicCards.json from MTGJSON)
+# Windows (requires AtomicCards.json from MTGJSON)
 py -3.12 scripts/build_creatures.py
-
-# Serve
-Set-Location web
-py -m http.server 8080
 ```
 
-Open http://localhost:8080 in Chrome. Note: Web Bluetooth requires HTTPS or localhost.
+Install the web dependencies and start Vite from the repository root:
+
+```shell
+npm --prefix web install
+npm --prefix web run dev
+```
+
+Open the localhost URL printed by Vite in Chrome. Web Bluetooth requires HTTPS or localhost.
+To create and preview a production build, run `npm --prefix web run build` and
+`npm --prefix web run preview`.
 
 ## Python Desktop App
 
@@ -247,7 +248,7 @@ python -m pytest tests/ -v
 
 ## Tech Stack
 
-- **Web app**: HTML/CSS/JS (no frameworks), Web Bluetooth API, Canvas API
+- **Web app**: TypeScript, Vite, Web Bluetooth API, Canvas API
 - **Python app**: FastAPI, Pillow, bleak, httpx
 - **Card data**: [MTGJSON](https://mtgjson.com) AtomicCards.json (18,000+ creatures)
 - **Card images**: [Scryfall API](https://scryfall.com/docs/api)
