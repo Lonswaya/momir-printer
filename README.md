@@ -41,6 +41,9 @@ The primary version — runs entirely in your browser, no server needed.
 
 **Live at [https://momir.io](https://momir.io)**
 
+GitHub Pages deploys the web app from `web/` on pushes to `main`. Enable
+**Settings → Pages → Build and deployment → GitHub Actions** in the repository.
+
 ### Browser Support
 
 - Chrome/Edge on **Android** and **desktop** (macOS, Windows, Linux)

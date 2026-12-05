@@ -153,7 +153,9 @@ export class MXW01Protocol {
         `MXW01 GATT control write failed for command 0x${command.toString(16)} (${payload.length}-byte payload)`,
         error,
       );
-      waiter?.reject(error instanceof Error ? error : new Error(detail));
+      if (responseCommand !== null) {
+        this.pendingResponses.get(responseCommand)?.reject(error instanceof Error ? error : new Error(detail));
+      }
       if (responsePromise) await responsePromise.catch(() => {});
       if (responseCommand !== null) this.pendingResponses.delete(responseCommand);
       throw new Error(`MXW01 control write failed for command 0x${command.toString(16)}: ${detail}`);
