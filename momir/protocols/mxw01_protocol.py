@@ -1,8 +1,10 @@
-"""BLE protocol support for the MXW01 printer."""
+"""MXW01 printer protocol over BLE."""
 
 import asyncio
 
 from PIL import Image
+
+from momir.printer_profiles import PrinterProfile
 
 MXW01_SERVICE_UUID = "0000ae30-0000-1000-8000-00805f9b34fb"
 MXW01_CONTROL_UUID = "0000ae01-0000-1000-8000-00805f9b34fb"
@@ -20,6 +22,15 @@ CMD_SET_INTENSITY = 0xA2
 CMD_PRINT_REQUEST = 0xA9
 CMD_PRINT_COMPLETE = 0xAA
 CMD_FLUSH_DATA = 0xAD
+
+PROFILE_MXW01 = PrinterProfile(
+    name="MXW01",
+    print_width=384,
+    init_commands=b"",
+    finalize_commands=b"",
+    protocol="mxw01",
+)
+DEVICE_NAMES = ("MXW01",)
 
 
 def crc8(data: bytes) -> int:
@@ -86,11 +97,32 @@ def encode_image(img: Image.Image) -> tuple[bytes, int]:
 class MXW01Protocol:
     """Implements the MXW01 command and raster transfer protocol over Bleak."""
 
+    supports_raw_commands = False
+
+    @classmethod
+    def detect_profile(cls, device_name: str | None) -> PrinterProfile | None:
+        if device_name and "MXW01" in device_name.upper():
+            return PROFILE_MXW01
+        return None
+
+    @classmethod
+    def get_device_names(cls) -> tuple[str, ...]:
+        return DEVICE_NAMES
+
     def __init__(self, client):
         self._client = client
         self._pending_responses: dict[int, asyncio.Future[bytes]] = {}
         self._print_complete = asyncio.Event()
         self._notifications_started = False
+
+    async def start(self) -> None:
+        await self.start_notifications()
+
+    async def stop(self) -> None:
+        await self.stop_notifications()
+
+    async def send_raw_commands(self, commands: bytes) -> None:
+        raise NotImplementedError("MXW01 does not support raw command sending")
 
     async def start_notifications(self) -> None:
         await self._client.start_notify(MXW01_NOTIFY_UUID, self._handle_notification)

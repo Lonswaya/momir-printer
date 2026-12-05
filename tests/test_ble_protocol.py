@@ -1,10 +1,9 @@
 from PIL import Image
-from momir.ble_printer import (
-    BLEPrinter,
-    PrinterState,
-    pack_image_to_bytes,
+from momir.ble_printer import BLEPrinter, PrinterState
+from momir.protocols.phomemo_protocol import PROFILE_M02S, PhomemoProtocol
+from momir.protocols.phomemo_protocol import (
     build_print_commands,
-    PROFILE_M02S,
+    pack_image_to_bytes,
 )
 
 BYTES_PER_LINE = PROFILE_M02S.bytes_per_line  # 72
@@ -105,3 +104,4 @@ class TestBLEConnection:
         assert clients[0].address_or_device is device
         assert printer.device_name == device.name
         assert printer.state == PrinterState.READY
+        assert isinstance(printer._protocol, PhomemoProtocol)

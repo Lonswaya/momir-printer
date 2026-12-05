@@ -1,12 +1,8 @@
 from PIL import Image
 
-from momir.ble_printer import (
-    BLEPrinter,
-    PROFILE_MXW01,
-    PrinterState,
-    detect_profile,
-)
-from momir.mxw01_protocol import (
+from momir.ble_printer import BLEPrinter, DEVICE_NAMES, PrinterState
+from momir.protocols import DEFAULT_PROFILE, detect_profile
+from momir.protocols.mxw01_protocol import (
     CMD_FLUSH_DATA,
     CMD_GET_STATUS,
     CMD_PRINT_COMPLETE,
@@ -16,10 +12,16 @@ from momir.mxw01_protocol import (
     MXW01_NOTIFY_UUID,
     MXW01_SERVICE_UUID,
     MXW01Protocol,
+    PROFILE_MXW01,
     build_control_packet,
     crc8,
     encode_image,
     parse_notification,
+)
+from momir.protocols.phomemo_protocol import (
+    PROFILE_M02,
+    PROFILE_M02S,
+    PROFILE_M04S,
 )
 
 
@@ -69,11 +71,28 @@ def test_detect_profile_selects_mxw01():
     assert PROFILE_MXW01.protocol == "mxw01"
 
 
+def test_protocols_detect_profiles_and_aggregate_supported_device_names():
+    assert detect_profile("M04AS") is PROFILE_M04S
+    assert detect_profile("M02 Pro") is PROFILE_M02S
+    assert detect_profile("M02") is PROFILE_M02
+    assert detect_profile(None) is DEFAULT_PROFILE
+    assert set(DEVICE_NAMES) == {
+        "M04S",
+        "M04AS",
+        "M02S",
+        "M02 Pro",
+        "M02",
+        "T02",
+        "Mr.in_",
+        "MXW01",
+    }
+
+
 async def test_mxw01_protocol_uses_control_notify_and_data_channels(monkeypatch):
     async def no_sleep(_delay):
         return None
 
-    monkeypatch.setattr("momir.mxw01_protocol.asyncio.sleep", no_sleep)
+    monkeypatch.setattr("momir.protocols.mxw01_protocol.asyncio.sleep", no_sleep)
 
     class Characteristic:
         uuid = MXW01_DATA_UUID
@@ -145,9 +164,62 @@ async def test_ble_printer_dispatches_mxw01_to_separate_protocol():
     printer = BLEPrinter()
     printer._state = PrinterState.READY
     printer._profile = PROFILE_MXW01
-    printer._mxw01_protocol = Protocol()
+    printer._protocol = Protocol()
     image = Image.new("1", (384, 10), 1)
 
     assert await printer.print_image(image)
     assert printer.state == PrinterState.READY
-    assert printer._mxw01_protocol.images[0].size == (384, 10)
+    assert printer._protocol.images[0].size == (384, 10)
+
+
+async def test_ble_printer_starts_and_stops_mxw01_through_shared_protocol_lifecycle(
+    monkeypatch,
+):
+    class Device:
+        address = "AA:BB:CC:DD:EE:FF"
+        name = "MXW01"
+
+    device = Device()
+
+    class Scanner:
+        @staticmethod
+        async def discover(timeout):
+            return [device]
+
+    class Client:
+        def __init__(self, _address, disconnected_callback):
+            self.disconnected_callback = disconnected_callback
+            self.is_connected = False
+            self.started_notifications = []
+            self.stopped_notifications = []
+
+        async def connect(self):
+            self.is_connected = True
+
+        async def disconnect(self):
+            self.is_connected = False
+
+        async def start_notify(self, characteristic, callback):
+            self.started_notifications.append((characteristic, callback))
+
+        async def stop_notify(self, characteristic):
+            self.stopped_notifications.append(characteristic)
+
+    clients = []
+
+    def create_client(*args, **kwargs):
+        client = Client(*args, **kwargs)
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr("momir.ble_printer.BleakScanner", Scanner)
+    monkeypatch.setattr("momir.ble_printer.BleakClient", create_client)
+
+    printer = BLEPrinter()
+    assert await printer.connect()
+    assert isinstance(printer._protocol, MXW01Protocol)
+    assert clients[0].started_notifications[0][0] == MXW01_NOTIFY_UUID
+    assert not await printer.send_raw_commands(b"unsupported")
+
+    await printer.disconnect()
+    assert clients[0].stopped_notifications == [MXW01_NOTIFY_UUID]
