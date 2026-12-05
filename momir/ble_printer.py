@@ -4,6 +4,7 @@ import asyncio
 import struct
 from enum import Enum
 from PIL import Image
+from momir.mxw01_protocol import MXW01Protocol
 
 # BLE UUIDs (shared across all Phomemo models)
 SERVICE_UUID = "0000ff00-0000-1000-8000-00805f9b34fb"
@@ -13,7 +14,7 @@ NOTIFY_UUID = "0000ff03-0000-1000-8000-00805f9b34fb"
 MAX_LINES_PER_BLOCK = 255
 
 # Device name patterns for BLE scanning
-DEVICE_NAMES = ("M04S", "M04AS", "M02S", "M02 Pro", "M02", "T02", "Mr.in_")
+DEVICE_NAMES = ("M04S", "M04AS", "M02S", "M02 Pro", "M02", "T02", "Mr.in_", "MXW01")
 
 # ESC/POS commands shared across models
 CMD_FEED = b'\x1b\x64\x02'
@@ -23,7 +24,8 @@ CMD_FEED = b'\x1b\x64\x02'
 
 class PrinterProfile:
     def __init__(self, name, print_width, init_commands, finalize_commands,
-                 chunk_size=512, chunks_per_burst=1, burst_delay=0.05):
+                 chunk_size=512, chunks_per_burst=1, burst_delay=0.05,
+                 protocol="escpos"):
         self.name = name
         self.print_width = print_width
         self.bytes_per_line = print_width // 8
@@ -32,6 +34,7 @@ class PrinterProfile:
         self.chunk_size = chunk_size
         self.chunks_per_burst = chunks_per_burst
         self.burst_delay = burst_delay
+        self.protocol = protocol
 
 
 PROFILE_M02 = PrinterProfile(
@@ -64,12 +67,23 @@ PROFILE_M04S = PrinterProfile(
     burst_delay=0.05,         # 50ms between bursts
 )
 
+PROFILE_MXW01 = PrinterProfile(
+    name="MXW01",
+    print_width=384,
+    init_commands=b"",
+    finalize_commands=b"",
+    protocol="mxw01",
+)
+
+
 DEFAULT_PROFILE = PROFILE_M02S
 
 
 def detect_profile(device_name: str) -> PrinterProfile:
     """Detect printer profile from BLE device name."""
     name = device_name.upper() if device_name else ""
+    if "MXW01" in name:
+        return PROFILE_MXW01
     if "M04" in name:
         return PROFILE_M04S
     if "M02S" in name or "M02 PRO" in name:
@@ -109,6 +123,8 @@ def build_print_commands(img: Image.Image, profile: PrinterProfile | None = None
     """Build ESC/POS commands for the given printer profile."""
     if profile is None:
         profile = DEFAULT_PROFILE
+    if profile.protocol != "escpos":
+        raise ValueError(f"ESC/POS command generation is not supported for {profile.name}")
 
     bitmap = pack_image_to_bytes(img, profile.bytes_per_line)
     commands = bytearray()
@@ -150,6 +166,7 @@ class BLEPrinter:
         self._lock = asyncio.Lock()
         self._profile = DEFAULT_PROFILE
         self._device_name: str | None = None
+        self._mxw01_protocol: MXW01Protocol | None = None
 
     @property
     def state(self) -> PrinterState:
@@ -167,11 +184,19 @@ class BLEPrinter:
         """Callback fired by bleak when BLE link drops."""
         self._state = PrinterState.DISCONNECTED
         self._client = None
+        self._mxw01_protocol = None
 
     async def _cleanup_client(self):
         """Best-effort disconnect and cleanup of the BLE client."""
         client = self._client
         self._client = None
+        protocol = self._mxw01_protocol
+        self._mxw01_protocol = None
+        if protocol is not None:
+            try:
+                await protocol.stop_notifications()
+            except Exception:
+                pass
         if client is not None:
             try:
                 if client.is_connected:
@@ -179,15 +204,21 @@ class BLEPrinter:
             except Exception:
                 pass
 
-    async def scan(self, timeout: float = 10.0) -> tuple[str, str] | None:
-        """Scan for printer. Returns (address, name) or None."""
+    async def _scan_device(self, timeout: float = 10.0):
         if BleakScanner is None:
             raise RuntimeError("bleak not installed")
         devices = await BleakScanner.discover(timeout=timeout)
         for d in devices:
             if d.name and any(name in d.name for name in DEVICE_NAMES):
-                return (d.address, d.name)
+                return d
         return None
+
+    async def scan(self, timeout: float = 10.0) -> tuple[str, str] | None:
+        """Scan for printer. Returns (address, name) or None."""
+        device = await self._scan_device(timeout)
+        if device is None:
+            return None
+        return (device.address, device.name)
 
     async def _connect_locked(self, address: str | None = None) -> bool:
         """Internal connect — caller must hold self._lock."""
@@ -208,14 +239,20 @@ class BLEPrinter:
         self._state = PrinterState.CONNECTING
         try:
             if address is None:
-                result = await self.scan()
-                if result is None:
+                device = await self._scan_device()
+                if device is None:
                     self._state = PrinterState.DISCONNECTED
                     return False
-                address, self._device_name = result
+                address = device.address
+                self._device_name = device.name
+            else:
+                device = address
             self._profile = detect_profile(self._device_name or "")
-            self._client = BleakClient(address, disconnected_callback=self._on_disconnect)
+            self._client = BleakClient(device, disconnected_callback=self._on_disconnect)
             await self._client.connect()
+            if self._profile.protocol == "mxw01":
+                self._mxw01_protocol = MXW01Protocol(self._client)
+                await self._mxw01_protocol.start_notifications()
             self._state = PrinterState.READY
             return True
         except Exception:
@@ -252,6 +289,7 @@ class BLEPrinter:
                 if not await self._connect_locked():
                     return False
             self._state = PrinterState.PRINTING
+            stage = "image preparation"
             try:
                 # Ensure 1-bit mode before any transforms
                 if img.mode != "1":
@@ -268,8 +306,13 @@ class BLEPrinter:
                     if img.mode != "1":
                         img = img.convert("1")
 
-                commands = build_print_commands(img, self._profile)
-                await self._send_chunks(commands)
+                if self._profile.protocol == "mxw01":
+                    if self._mxw01_protocol is None:
+                        raise RuntimeError("MXW01 protocol is not initialized")
+                    await self._mxw01_protocol.print_image(img)
+                else:
+                    commands = build_print_commands(img, self._profile)
+                    await self._send_chunks(commands)
                 self._state = PrinterState.READY
                 return True
             except Exception:
@@ -286,6 +329,8 @@ class BLEPrinter:
             if self._state != PrinterState.READY:
                 if not await self._connect_locked():
                     return False
+            if self._profile.protocol != "escpos":
+                return False
             self._state = PrinterState.PRINTING
             try:
                 await self._send_chunks(commands)

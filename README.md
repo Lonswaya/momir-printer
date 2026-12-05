@@ -23,13 +23,15 @@ Phomemo thermal printers with BLE, auto-detected by device name on connect:
 | **T02** | 384 dots | 48mm | Portrait |
 | **M04S** | 1232 dots | 110mm | Landscape (auto-rotated) |
 | **M04AS** | 1232 dots | 110mm | Landscape (auto-rotated) |
+| **MXW01** | 384 dots | 48mm | Portrait |
 
-All models connect via Bluetooth Low Energy using the same GATT service (`FF00`) and write characteristic (`FF02`). Pair in your OS Bluetooth settings first (code: `0000` or `1234`).
+All models connect via Bluetooth Low Energy. M02/M04 models use the `FF00` service and `FF02` write characteristic; MXW01 uses its separate `AE30` service with control, notification, and image-data characteristics. Pair in your OS Bluetooth settings first (code: `0000` or `1234`).
 
 ### Printer Protocol Notes
 
 - **M02 family** (M02, M02S, M02 Pro, T02): Standard ESC/POS init (`ESC @`) + Phomemo proprietary preamble (`1F 11 02 04`, `1F 11 24 00`). 512-byte BLE chunks.
 - **M04S family** (M04S, M04AS): Different init sequence with density/heat matching (`1F 11 02 04` + `1F 11 37 96`), continuous media mode (`1F 11 0B`), raw compression (`1F 11 35 00`). **205-byte BLE chunks** (must not exceed MTU-3 = 244; 205 is the confirmed safe size from BTSnoop analysis). 3 chunks per burst with 50ms delay.
+- **MXW01**: Uses the `AE01` control channel, `AE02` notifications, and `AE03` image-data channel. It has a dedicated framed-command and 384-dot raster protocol; it does not use ESC/POS.
 - Wide printers (M04S/M04AS) automatically rotate the card landscape and center it on the 110mm paper.
 - The official Phomemo app uses L2CAP CoC for faster transfer, which is not available via Web Bluetooth or Python/bleak on macOS. GATT write-without-response is the fallback.
 
@@ -53,12 +55,25 @@ The primary version — runs entirely in your browser, no server needed.
 
 ### Run Locally
 
+**macOS/Linux:**
+
 ```bash
 # Build the card database (requires AtomicCards.json from MTGJSON)
 python scripts/build_creatures.py
 
 # Serve
 cd web && python3 -m http.server 8080
+```
+
+**Windows (PowerShell):**
+
+```powershell
+# Build the card database (requires AtomicCards.json from MTGJSON)
+py -3.12 scripts/build_creatures.py
+
+# Serve
+Set-Location web
+py -m http.server 8080
 ```
 
 Open http://localhost:8080 in Chrome. Note: Web Bluetooth requires HTTPS or localhost.
@@ -68,6 +83,8 @@ Open http://localhost:8080 in Chrome. Note: Web Bluetooth requires HTTPS or loca
 A FastAPI-based version that runs on localhost for desktop use.
 
 ### Setup
+
+**macOS/Linux:**
 
 ```bash
 cd momir-printer
@@ -79,14 +96,38 @@ pip install -e ".[dev]"
 brew install --cask font-dejavu
 ```
 
+**Windows (PowerShell):**
+
+Requires Python 3.12 or later. If `py` is unavailable, install Python from [python.org](https://www.python.org/downloads/windows/) and select **Add Python to PATH** during installation.
+
+```powershell
+cd momir-printer
+py -3.12 -m venv .venv
+
+# Activate for the current PowerShell session
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
 ### Card Data
 
 Download `AtomicCards.json` from [MTGJSON](https://mtgjson.com/downloads/all-files/) and place it at `~/Downloads/AtomicCards.json`.
 
 ### Run
 
+**macOS/Linux:**
+
 ```bash
 source .venv/bin/activate
+python -m momir.server
+```
+
+**Windows:**
+
+```bat
+.venv\Scripts\activate.bat
 python -m momir.server
 ```
 
