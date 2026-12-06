@@ -1,3 +1,4 @@
+import { MXW01Protocol } from './mxw01';
 import { PhomemoProtocol } from './phomemo';
 import type { PrinterProfile, PrinterProtocolProvider } from './profile-types';
 
@@ -5,6 +6,7 @@ export type PrinterFamily = string;
 export type { PrinterProfile } from './profile-types';
 
 const PRINTER_PROTOCOLS: readonly PrinterProtocolProvider[] = [
+  MXW01Protocol,
   PhomemoProtocol,
 ];
 
