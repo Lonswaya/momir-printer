@@ -23,6 +23,7 @@ last_rolled_card: dict | None = None
 
 _settings = {
     "include_funny": False,
+    "include_alchemy": False,
     "auto_print": False,
     "print_art": True,
     "hide_preview": False,
@@ -51,10 +52,12 @@ app = FastAPI(title="Momir Thermal Printer", lifespan=lifespan)
 class RollRequest(BaseModel):
     mv: int
     include_funny: bool = False
+    include_alchemy: bool = False
 
 
 class SettingsUpdate(BaseModel):
     include_funny: bool | None = None
+    include_alchemy: bool | None = None
     auto_print: bool | None = None
     print_art: bool | None = None
     hide_preview: bool | None = None
@@ -63,7 +66,11 @@ class SettingsUpdate(BaseModel):
 @app.post("/roll")
 async def roll(req: RollRequest):
     global last_rolled_card
-    creature = card_store.get_random_creature(req.mv, include_funny=req.include_funny)
+    creature = card_store.get_random_creature(
+        req.mv,
+        include_funny=req.include_funny,
+        include_alchemy=req.include_alchemy,
+    )
     if creature is None:
         raise HTTPException(status_code=404, detail=f"No creatures at mana value {req.mv}")
     last_rolled_card = creature
@@ -140,6 +147,8 @@ async def get_settings():
 async def update_settings(update: SettingsUpdate):
     if update.include_funny is not None:
         _settings["include_funny"] = update.include_funny
+    if update.include_alchemy is not None:
+        _settings["include_alchemy"] = update.include_alchemy
     if update.auto_print is not None:
         _settings["auto_print"] = update.auto_print
     if update.print_art is not None:

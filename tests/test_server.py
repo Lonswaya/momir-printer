@@ -41,6 +41,17 @@ class TestRollEndpoint:
             resp = client.post("/roll", json={"mv": 14, "include_funny": True})
             assert resp.status_code == 404
 
+    def test_roll_forwards_alchemy_setting(self, client):
+        with patch("momir.server.card_store") as mock_store:
+            mock_store.get_random_creature.return_value = {"name": "Alchemy Creature"}
+
+            resp = client.post("/roll", json={"mv": 2, "include_alchemy": True})
+
+            assert resp.status_code == 200
+            mock_store.get_random_creature.assert_called_once_with(
+                2, include_funny=False, include_alchemy=True
+            )
+
 
 class TestPrintEndpoint:
 
@@ -88,12 +99,18 @@ class TestSettingsEndpoint:
         assert resp.status_code == 200
         data = resp.json()
         assert "include_funny" in data
+        assert data["include_alchemy"] is False
         assert "auto_print" in data
 
     def test_update_settings(self, client):
-        resp = client.post("/settings", json={"include_funny": True, "auto_print": True})
+        resp = client.post("/settings", json={
+            "include_funny": True,
+            "include_alchemy": True,
+            "auto_print": True,
+        })
         assert resp.status_code == 200
         resp2 = client.get("/settings")
         data = resp2.json()
         assert data["include_funny"] is True
+        assert data["include_alchemy"] is True
         assert data["auto_print"] is True

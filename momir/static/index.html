@@ -64,7 +64,8 @@
   .btn-print { background: #60a5fa; color: #1a1a2e; }
   .btn-print:hover:not(:disabled) { background: #3b82f6; }
   .toggles {
-    display: flex; gap: 20px; font-size: 14px; color: #aaa;
+    display: flex; flex-wrap: wrap; justify-content: center;
+    gap: 20px; font-size: 14px; color: #aaa;
   }
   .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   .toggle input { cursor: pointer; }
@@ -99,6 +100,10 @@
   <label class="toggle">
     <input type="checkbox" id="includeFunny" onchange="updateSettings()">
     Include Un-sets
+  </label>
+  <label class="toggle">
+    <input type="checkbox" id="includeAlchemy" onchange="updateSettings()">
+    Include Alchemy-only cards
   </label>
   <label class="toggle">
     <input type="checkbox" id="printArt" onchange="updateSettings()" checked>
@@ -145,7 +150,8 @@ async function roll() {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         mv: selectedMV,
-        include_funny: document.getElementById('includeFunny').checked
+        include_funny: document.getElementById('includeFunny').checked,
+        include_alchemy: document.getElementById('includeAlchemy').checked
       })
     });
 
@@ -245,6 +251,7 @@ async function updateSettings() {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
       include_funny: document.getElementById('includeFunny').checked,
+      include_alchemy: document.getElementById('includeAlchemy').checked,
       auto_print: document.getElementById('autoPrint').checked,
       print_art: document.getElementById('printArt').checked,
       hide_preview: document.getElementById('hidePreview').checked
@@ -257,6 +264,7 @@ async function loadSettings() {
     const resp = await fetch('/settings');
     const data = await resp.json();
     document.getElementById('includeFunny').checked = data.include_funny;
+    document.getElementById('includeAlchemy').checked = data.include_alchemy;
     document.getElementById('autoPrint').checked = data.auto_print;
     document.getElementById('printArt').checked = data.print_art;
     document.getElementById('hidePreview').checked = data.hide_preview;

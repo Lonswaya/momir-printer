@@ -86,3 +86,41 @@ class TestGetRandomCreature:
         store = CardStore.from_dict(sample_card_data)
         creature = store.get_random_creature(-1, include_funny=True)
         assert creature is None
+
+    def test_excludes_alchemy_only_cards_by_default(self, sample_card_data):
+        sample_card_data["data"]["Alchemy Creature"] = [{
+            "name": "Alchemy Creature",
+            "manaValue": 4.0,
+            "types": ["Creature"],
+            "printings": ["YSOS"],
+        }]
+        store = CardStore.from_dict(sample_card_data)
+
+        assert store.get_random_creature(4) is None
+        creature = store.get_random_creature(4, include_alchemy=True)
+        assert creature["name"] == "Alchemy Creature"
+
+    def test_keeps_creatures_with_non_alchemy_printings(self, sample_card_data):
+        sample_card_data["data"]["Reprinted Creature"] = [{
+            "name": "Reprinted Creature",
+            "manaValue": 4.0,
+            "types": ["Creature"],
+            "printings": ["HBG", "CLB"],
+        }]
+        store = CardStore.from_dict(sample_card_data)
+
+        creature = store.get_random_creature(4)
+        assert creature["name"] == "Reprinted Creature"
+
+    def test_includes_hbg_only_cards_when_enabled(self, sample_card_data):
+        sample_card_data["data"]["HBG Creature"] = [{
+            "name": "HBG Creature",
+            "manaValue": 4.0,
+            "types": ["Creature"],
+            "printings": ["HBG"],
+        }]
+        store = CardStore.from_dict(sample_card_data)
+
+        assert store.get_random_creature(4) is None
+        creature = store.get_random_creature(4, include_alchemy=True)
+        assert creature["name"] == "HBG Creature"

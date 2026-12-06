@@ -28,6 +28,7 @@ const rollButton = getElement<HTMLButtonElement>('rollBtn');
 const printButton = getElement<HTMLButtonElement>('printBtn');
 const autoPrintInput = getElement<HTMLInputElement>('autoPrint');
 const includeFunnyInput = getElement<HTMLInputElement>('includeFunny');
+const includeAlchemyInput = getElement<HTMLInputElement>('includeAlchemy');
 const printArtInput = getElement<HTMLInputElement>('printArt');
 const hidePreviewInput = getElement<HTMLInputElement>('hidePreview');
 const message = getElement<HTMLDivElement>('message');
@@ -35,6 +36,7 @@ const message = getElement<HTMLDivElement>('message');
 const settings = loadSettings();
 autoPrintInput.checked = settings.autoPrint;
 includeFunnyInput.checked = settings.includeFunny;
+includeAlchemyInput.checked = settings.includeAlchemy;
 printArtInput.checked = settings.printArt;
 hidePreviewInput.checked = settings.hidePreview;
 
@@ -109,6 +111,7 @@ function showCard(card: Creature | null): void {
 function saveCurrentSettings(): void {
   settings.autoPrint = autoPrintInput.checked;
   settings.includeFunny = includeFunnyInput.checked;
+  settings.includeAlchemy = includeAlchemyInput.checked;
   settings.printArt = printArtInput.checked;
   settings.hidePreview = hidePreviewInput.checked;
   saveSettings(settings);
@@ -129,7 +132,12 @@ async function roll(): Promise<void> {
   showMessage('Rolling...');
 
   try {
-    const creature = getRandomCreature(creaturesDB, selectedManaValue, settings.includeFunny);
+    const creature = getRandomCreature(
+      creaturesDB,
+      selectedManaValue,
+      settings.includeFunny,
+      settings.includeAlchemy,
+    );
     if (!creature) {
       currentCard = null;
       showCard(null);
@@ -174,7 +182,13 @@ rollButton.addEventListener('click', () => void roll());
 printButton.addEventListener('click', () => {
   if (currentCard) void printer.printCard(currentCard, settings);
 });
-for (const input of [autoPrintInput, includeFunnyInput, printArtInput, hidePreviewInput]) {
+for (const input of [
+  autoPrintInput,
+  includeFunnyInput,
+  includeAlchemyInput,
+  printArtInput,
+  hidePreviewInput,
+]) {
   input.addEventListener('change', saveCurrentSettings);
 }
 

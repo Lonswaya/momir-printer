@@ -3,6 +3,7 @@ import type { AppSettings } from './types';
 const DEFAULT_SETTINGS: AppSettings = {
   autoPrint: false,
   includeFunny: false,
+  includeAlchemy: false,
   printArt: true,
   hidePreview: false,
 };
@@ -22,6 +23,7 @@ export function loadSettings(): AppSettings {
     return {
       autoPrint: settingOrDefault(saved.autoPrint, DEFAULT_SETTINGS.autoPrint),
       includeFunny: settingOrDefault(saved.includeFunny, DEFAULT_SETTINGS.includeFunny),
+      includeAlchemy: settingOrDefault(saved.includeAlchemy, DEFAULT_SETTINGS.includeAlchemy),
       printArt: settingOrDefault(saved.printArt, DEFAULT_SETTINGS.printArt),
       hidePreview: settingOrDefault(saved.hidePreview, DEFAULT_SETTINGS.hidePreview),
     };
