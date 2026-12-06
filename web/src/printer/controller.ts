@@ -1,6 +1,6 @@
 import { prepareForPrinter, renderCardToCanvas } from '../renderer';
 import { scryfallImageUrl } from '../cardData';
-import type { AppSettings, Creature, PrinterState } from '../types';
+import type { AppSettings, PrintableCard, PrinterState } from '../types';
 import type { WebBluetoothApi, WebBluetoothDevice } from './gatt';
 import type { PrinterProtocol } from './profile-types';
 import {
@@ -93,7 +93,7 @@ export class PrinterController {
     }
   }
 
-  async printCard(card: Creature, settings: AppSettings): Promise<void> {
+  async printCard(card: PrintableCard, settings: AppSettings): Promise<void> {
     const protocol = this.protocol;
     const profile = this.profile;
     if (this.currentState !== 'ready' || !protocol) return;
@@ -107,7 +107,7 @@ export class PrinterController {
       let artImage: ImageBitmap | null = null;
       if (settings.printArt) {
         try {
-          const artResponse = await fetch(scryfallImageUrl(card.n, 'art_crop'));
+          const artResponse = await fetch(card.artCropUrl ?? scryfallImageUrl(card.n, 'art_crop'));
           artImage = await createImageBitmap(await artResponse.blob());
         } catch (error) {
           console.warn('Failed to fetch art:', error);
