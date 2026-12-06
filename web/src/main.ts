@@ -21,6 +21,14 @@ const iosWarning = getElement<HTMLDivElement>('iosWarning');
 const statusDot = getElement<HTMLDivElement>('statusDot');
 const statusText = getElement<HTMLSpanElement>('statusText');
 const connectButton = getElement<HTMLButtonElement>('connectBtn');
+const toolTabs = [
+  getElement<HTMLButtonElement>('momir-tab'),
+  getElement<HTMLButtonElement>('card-search-tab'),
+];
+const toolPanels = [
+  getElement<HTMLElement>('momir-tool'),
+  getElement<HTMLElement>('card-search-tool'),
+];
 const loading = getElement<HTMLDivElement>('loading');
 const mvPicker = getElement<HTMLDivElement>('mvPicker');
 const cardArea = getElement<HTMLDivElement>('cardArea');
@@ -57,6 +65,16 @@ const printer = new PrinterController({
   onMessage: showMessage,
   onStateChange: updatePrinterUI,
 });
+
+function activateTool(index: number, focusTab = false): void {
+  toolTabs.forEach((tab, tabIndex) => {
+    const active = tabIndex === index;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    toolPanels[tabIndex].hidden = !active;
+  });
+  if (focusTab) toolTabs[index].focus();
+}
 
 function toggleInfo(): void {
   infoPanel.classList.toggle('open');
@@ -169,6 +187,32 @@ for (let manaValue = 0; manaValue <= 16; manaValue++) {
 infoButton.addEventListener('click', toggleInfo);
 infoClose.addEventListener('click', toggleInfo);
 infoOverlay.addEventListener('click', toggleInfo);
+toolTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => activateTool(index));
+  tab.addEventListener('keydown', event => {
+    let nextIndex: number;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        nextIndex = (index + 1) % toolTabs.length;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        nextIndex = (index - 1 + toolTabs.length) % toolTabs.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = toolTabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    activateTool(nextIndex, true);
+  });
+});
 connectButton.addEventListener('click', () => void printer.connect());
 rollButton.addEventListener('click', () => void roll());
 printButton.addEventListener('click', () => {

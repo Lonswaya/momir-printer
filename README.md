@@ -41,6 +41,8 @@ The primary version — runs entirely in your browser, no server needed.
 
 **Live at [https://momir.io](https://momir.io)**
 
+The `momir/static/index.html` page is intentionally omitted from these layout changes for now.
+
 GitHub Pages deploys the web app from `web/` on pushes to `main`. Enable
 **Settings → Pages → Build and deployment → GitHub Actions** in the repository.
 

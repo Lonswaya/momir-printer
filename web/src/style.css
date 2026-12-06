@@ -13,8 +13,9 @@ h1 { margin-bottom: 16px; font-size: 24px; }
 }
 .status {
   display: flex; align-items: center; gap: 8px;
-  margin-bottom: 16px; font-size: 14px; color: #aaa;
+  font-size: 14px; color: #aaa;
 }
+.printer-controls { display: flex; flex-direction: column; align-items: center; margin-bottom: 16px; }
 .status-dot {
   width: 10px; height: 10px; border-radius: 50%;
   background: #666;
@@ -29,6 +30,21 @@ h1 { margin-bottom: 16px; font-size: 24px; }
 }
 .connect-btn:hover { border-color: #aaa; color: #eee; }
 .connect-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.tool-tabs {
+  display: flex; justify-content: center; gap: 8px;
+  width: min(100%, 500px); margin-bottom: 20px;
+  border-bottom: 1px solid #333;
+}
+.tool-tab {
+  padding: 10px 16px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: #aaa; font-size: 14px; cursor: pointer;
+}
+.tool-tab[aria-selected="true"] { border-bottom-color: #60a5fa; color: #eee; }
+.tool-tab:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.tool-panel { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.tool-panel[hidden] { display: none; }
+.tool-panel h2 { margin-bottom: 16px; font-size: 20px; }
+.tool-panel > p { color: #aaa; font-size: 14px; text-align: center; }
 .loading { color: #666; font-size: 14px; margin-bottom: 16px; }
 .mv-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; justify-content: center; max-width: 500px; }
 .mv-btn {
