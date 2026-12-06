@@ -6,6 +6,7 @@ export interface Creature {
   x: string;
   m: string;
   f?: boolean;
+  a?: boolean;
 }
 
 export type CreatureBuckets = Record<string, Creature[]>;
@@ -15,6 +16,7 @@ export type PrinterState = 'disconnected' | 'connecting' | 'ready' | 'printing';
 export interface AppSettings {
   autoPrint: boolean;
   includeFunny: boolean;
+  includeAlchemy: boolean;
   printArt: boolean;
   hidePreview: boolean;
 }

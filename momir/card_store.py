@@ -27,6 +27,12 @@ class CardStore:
             for field in EXTRACTED_FIELDS:
                 extracted[field] = card.get(field, "" if field == "text" else None)
             extracted["isFunny"] = card.get("isFunny", False)
+            printings = card.get("printings", [])
+            extracted["isAlchemyOnly"] = bool(printings) and all(
+                isinstance(code, str)
+                and (code == "HBG" or len(code) == 4 and code.startswith("Y"))
+                for code in printings
+            )
             mv = int(extracted["manaValue"] or 0)
             extracted["manaValue"] = float(mv)
             index[mv].append(extracted)
@@ -39,11 +45,15 @@ class CardStore:
             raw = json.load(f)
         return cls.from_dict(raw)
 
-    def get_random_creature(self, mv: int, include_funny: bool = True) -> dict | None:
+    def get_random_creature(
+        self, mv: int, include_funny: bool = True, include_alchemy: bool = False
+    ) -> dict | None:
         """Pick a random creature at the given mana value. Returns None if empty."""
         bucket = self._index.get(mv, [])
         if not include_funny:
             bucket = [c for c in bucket if not c["isFunny"]]
+        if not include_alchemy:
+            bucket = [c for c in bucket if not c["isAlchemyOnly"]]
         if not bucket:
             return None
         return random.choice(bucket)
