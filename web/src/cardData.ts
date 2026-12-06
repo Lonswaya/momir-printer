@@ -13,7 +13,8 @@ function isCreature(value: unknown): value is Creature {
     && (typeof value.h === 'string' || typeof value.h === 'number')
     && typeof value.x === 'string'
     && typeof value.m === 'string'
-    && (value.f === undefined || typeof value.f === 'boolean');
+    && (value.f === undefined || typeof value.f === 'boolean')
+    && (value.a === undefined || typeof value.a === 'boolean');
 }
 
 function isCreatureBuckets(value: unknown): value is CreatureBuckets {
@@ -40,9 +41,12 @@ export function getRandomCreature(
   creatures: CreatureBuckets,
   manaValue: number,
   includeFunny: boolean,
+  includeAlchemy: boolean,
 ): Creature | null {
   const bucket = creatures[String(manaValue)] ?? [];
-  const candidates = includeFunny ? bucket : bucket.filter(creature => !creature.f);
+  const candidates = bucket.filter(creature =>
+    (includeFunny || !creature.f) && (includeAlchemy || !creature.a),
+  );
   if (candidates.length === 0) return null;
   return candidates[Math.floor(Math.random() * candidates.length)] ?? null;
 }

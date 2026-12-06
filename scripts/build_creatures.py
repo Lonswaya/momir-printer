@@ -17,7 +17,13 @@ def build_creatures(input_path: str, output_path: str) -> dict:
         if "Creature" not in card.get("types", []):
             continue
         mv = int(card.get("manaValue", 0))
-        creatures[mv].append({
+        printings = card.get("printings", [])
+        is_alchemy_only = bool(printings) and all(
+            isinstance(code, str)
+            and (code == "HBG" or len(code) == 4 and code.startswith("Y"))
+            for code in printings
+        )
+        creature = {
             "n": card["name"],
             "t": card.get("type", ""),
             "p": card.get("power", ""),
@@ -25,7 +31,10 @@ def build_creatures(input_path: str, output_path: str) -> dict:
             "x": card.get("text", ""),
             "m": card.get("manaCost", ""),
             "f": card.get("isFunny", False),
-        })
+        }
+        if is_alchemy_only:
+            creature["a"] = True
+        creatures[mv].append(creature)
 
     output = {str(mv): cards for mv, cards in sorted(creatures.items())}
 
