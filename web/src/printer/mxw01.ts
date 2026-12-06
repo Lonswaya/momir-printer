@@ -1,5 +1,6 @@
-import type { GattCharacteristic } from './gatt';
-import type { PrinterProfile } from './profile-types';
+import { canvasToPackedBytes } from '../renderer';
+import type { GattCharacteristic, GattServer } from './gatt';
+import type { PrinterProfile, PrinterProtocol } from './profile-types';
 
 export const MXW01_SERVICE_UUID = '0000ae30-0000-1000-8000-00805f9b34fb';
 export const MXW01_CONTROL_UUID = '0000ae01-0000-1000-8000-00805f9b34fb';
@@ -53,7 +54,7 @@ function parseNotification(data: Uint8Array): { command: number; payload: Uint8A
   return { command: data[2]!, payload: data.slice(6, payloadEnd) };
 }
 
-export class MXW01Protocol {
+export class MXW01Protocol implements PrinterProtocol {
   static readonly profiles = {
     MXW01: {
       family: 'MXW01',
@@ -64,22 +65,45 @@ export class MXW01Protocol {
     },
   } satisfies Record<string, PrinterProfile>;
 
+  static readonly deviceNamePrefixes = ['MXW01'] as const;
+  static readonly optionalServices = [MXW01_SERVICE_UUID] as const;
+
   static detectProfile(deviceName: string): PrinterProfile | null {
     return deviceName.toUpperCase().includes('MXW01')
       ? this.profiles.MXW01
       : null;
   }
 
+  static createProtocol(profile: PrinterProfile): MXW01Protocol {
+    return new MXW01Protocol(profile);
+  }
+
+  private control: GattCharacteristic | null = null;
+  private notifications: GattCharacteristic | null = null;
+  private imageData: GattCharacteristic | null = null;
   private readonly pendingResponses = new Map<number, PendingResponse>();
   private printCompleteReceived = false;
   private printCompleteWaiter: { resolve(): void; reject(error: Error): void } | null = null;
   private notificationsStarted = false;
 
-  constructor(
-    private readonly control: GattCharacteristic,
-    private readonly notifications: GattCharacteristic,
-    private readonly imageData: GattCharacteristic,
-  ) {}
+  constructor(readonly profile: PrinterProfile) {}
+
+  async connect(server: GattServer): Promise<void> {
+    const service = await server.getPrimaryService(MXW01_SERVICE_UUID);
+    const control = await service.getCharacteristic(MXW01_CONTROL_UUID);
+    const notifications = await service.getCharacteristic(MXW01_NOTIFY_UUID);
+    const imageData = await service.getCharacteristic(MXW01_DATA_UUID);
+    if (!control.properties.writeWithoutResponse
+      || !notifications.properties.notify
+      || !imageData.properties.writeWithoutResponse) {
+      throw new Error('MXW01 is missing a required BLE characteristic property');
+    }
+
+    this.control = control;
+    this.notifications = notifications;
+    this.imageData = imageData;
+    await this.start();
+  }
 
   private readonly handleNotification = (event: Event): void => {
     const target = event.target as GattCharacteristic;
@@ -98,22 +122,35 @@ export class MXW01Protocol {
   };
 
   async start(): Promise<void> {
-    this.notifications.addEventListener('characteristicvaluechanged', this.handleNotification);
+    const notifications = this.notifications;
+    if (!notifications) throw new Error('MXW01 notifications are not connected');
+    notifications.addEventListener('characteristicvaluechanged', this.handleNotification);
     try {
-      await this.notifications.startNotifications();
+      await notifications.startNotifications();
       this.notificationsStarted = true;
     } catch (error) {
-      this.notifications.removeEventListener('characteristicvaluechanged', this.handleNotification);
+      notifications.removeEventListener('characteristicvaluechanged', this.handleNotification);
       throw error;
     }
   }
 
   async stop(): Promise<void> {
+    const notifications = this.notifications;
     this.handleDisconnect();
-    this.notifications.removeEventListener('characteristicvaluechanged', this.handleNotification);
-    if (this.notificationsStarted) {
+    notifications?.removeEventListener('characteristicvaluechanged', this.handleNotification);
+    if (this.notificationsStarted && notifications) {
       this.notificationsStarted = false;
-      await this.notifications.stopNotifications();
+      await notifications.stopNotifications();
+    }
+  }
+
+  async disconnect(): Promise<void> {
+    try {
+      await this.stop();
+    } finally {
+      this.control = null;
+      this.notifications = null;
+      this.imageData = null;
     }
   }
 
@@ -121,7 +158,13 @@ export class MXW01Protocol {
     const error = new Error('MXW01 printer disconnected');
     for (const waiter of this.pendingResponses.values()) waiter.reject(error);
     this.pendingResponses.clear();
-    this.printCompleteWaiter?.reject(error);
+    this.notifications?.removeEventListener(
+      'characteristicvaluechanged',
+      this.handleNotification,
+    );
+    const printCompleteWaiter = this.printCompleteWaiter;
+    this.printCompleteWaiter = null;
+    printCompleteWaiter?.reject(error);
   }
 
   private async sendControl(
@@ -130,6 +173,9 @@ export class MXW01Protocol {
     responseCommand: number | null = null,
     timeout = RESPONSE_TIMEOUT,
   ): Promise<Uint8Array | null> {
+    const control = this.control;
+    if (!control) throw new Error('MXW01 printer connection is not ready');
+
     let responsePromise: Promise<Uint8Array> | null = null;
     let waiter: PendingResponse | null = null;
 
@@ -163,7 +209,7 @@ export class MXW01Protocol {
     }
 
     try {
-      await this.control.writeValueWithoutResponse(buildControlPacket(command, payload));
+      await control.writeValueWithoutResponse(buildControlPacket(command, payload));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       console.error(
@@ -209,7 +255,10 @@ export class MXW01Protocol {
   }
 
   private async sendImageData(data: Uint8Array): Promise<void> {
-    const reportedLimit = Number(this.imageData.maxWriteValueLength);
+    const imageData = this.imageData;
+    if (!imageData) throw new Error('MXW01 printer connection is not ready');
+
+    const reportedLimit = Number(imageData.maxWriteValueLength);
     const chunkSize = Number.isFinite(reportedLimit) && reportedLimit > 0
       ? Math.min(Math.floor(reportedLimit), DATA_CHUNK_LIMIT)
       : DATA_CHUNK_LIMIT;
@@ -217,7 +266,7 @@ export class MXW01Protocol {
     for (let offset = 0; offset < data.length; offset += chunkSize) {
       const chunk = data.slice(offset, offset + chunkSize);
       try {
-        await this.imageData.writeValueWithoutResponse(chunk);
+        await imageData.writeValueWithoutResponse(chunk);
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error(
@@ -230,7 +279,11 @@ export class MXW01Protocol {
     }
   }
 
-  async printImage(data: Uint8Array, lineCount: number): Promise<void> {
+  async printImage(image: HTMLCanvasElement): Promise<void> {
+    await this.printPackedImage(canvasToPackedBytes(image, true), image.height);
+  }
+
+  private async printPackedImage(data: Uint8Array, lineCount: number): Promise<void> {
     if (!lineCount || lineCount > 0xffff || data.length !== (MXW01_WIDTH / 8) * lineCount) {
       throw new Error('MXW01 image data has an invalid width or height');
     }
