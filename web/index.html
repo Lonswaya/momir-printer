@@ -56,28 +56,57 @@
     <div class="ios-warning" id="iosWarning">
       Web Bluetooth is not supported on iOS. Use an Android phone or desktop Chrome to connect to the printer.
     </div>
-    <div class="status">
-      <div class="status-dot disconnected" id="statusDot"></div>
-      <span id="statusText">Disconnected</span>
-      <button class="connect-btn" id="connectBtn" type="button">Connect</button>
+    <div class="printer-controls">
+      <div class="status">
+        <div class="status-dot disconnected" id="statusDot"></div>
+        <span id="statusText">Disconnected</span>
+        <button class="connect-btn" id="connectBtn" type="button">Connect</button>
+      </div>
+      <div class="message" id="message" role="status" aria-live="polite"></div>
     </div>
 
-    <div class="loading" id="loading">Loading card database...</div>
-    <div class="mv-picker" id="mvPicker" aria-label="Choose mana value"></div>
-    <div class="card-area" id="cardArea">
-      <p class="empty-state">Pick a mana value and roll</p>
+    <div class="tool-tabs" role="tablist" aria-label="Tools">
+      <button id="momir-tab" class="tool-tab" type="button" role="tab" aria-selected="true" aria-controls="momir-tool">Momir Selector</button>
+      <button id="card-search-tab" class="tool-tab" type="button" role="tab" aria-selected="false" aria-controls="card-search-tool" tabindex="-1">Card Search</button>
     </div>
-    <div class="actions">
-      <button class="btn btn-roll" id="rollBtn" type="button" disabled>Roll</button>
-      <button class="btn btn-print" id="printBtn" type="button" disabled>Print</button>
-    </div>
-    <div class="toggles">
-      <label class="toggle"><input id="autoPrint" type="checkbox" /> Auto-print</label>
-      <label class="toggle"><input id="includeFunny" type="checkbox" /> Include Un-sets</label>
-      <label class="toggle"><input id="printArt" type="checkbox" checked /> Print Art</label>
-      <label class="toggle"><input id="hidePreview" type="checkbox" /> Hide Preview</label>
-    </div>
-    <div class="message" id="message" role="status" aria-live="polite"></div>
+
+    <section id="momir-tool" class="tool-panel" role="tabpanel" aria-labelledby="momir-tab" tabindex="0">
+      <h2 id="momir-tool-title">Momir Selector</h2>
+      <div class="loading" id="loading">Loading card database...</div>
+      <div class="mv-picker" id="mvPicker" aria-label="Choose mana value"></div>
+      <div class="card-area" id="cardArea">
+        <p class="empty-state">Pick a mana value and roll</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-roll" id="rollBtn" type="button" disabled>Roll</button>
+        <button class="btn btn-print" id="printBtn" type="button" disabled>Print</button>
+      </div>
+      <div class="toggles">
+        <label class="toggle"><input id="autoPrint" type="checkbox" /> Auto-print</label>
+        <label class="toggle"><input id="includeFunny" type="checkbox" /> Include Un-sets</label>
+        <label class="toggle"><input id="printArt" type="checkbox" checked /> Print Art</label>
+        <label class="toggle"><input id="hidePreview" type="checkbox" /> Hide Preview</label>
+      </div>
+    </section>
+
+    <section id="card-search-tool" class="tool-panel" role="tabpanel" aria-labelledby="card-search-tab" tabindex="0" hidden>
+      <h2 id="card-search-title">Card Search</h2>
+      <form class="search-form" id="scryfallSearchForm">
+        <label class="search-field" for="scryfallQuery">
+          Search Scryfall
+          <input id="scryfallQuery" name="q" type="search" autocomplete="off" placeholder="Card name or query" />
+        </label>
+        <button class="btn btn-search" id="scryfallSearchButton" type="submit">Search</button>
+      </form>
+      <div class="search-message" id="scryfallMessage" role="status" aria-live="polite">Search by card name or Scryfall query.</div>
+      <ul class="search-results" id="scryfallResults" aria-label="Scryfall search results"></ul>
+      <div class="card-area" id="scryfallCardArea">
+        <p class="empty-state">Select a search result to preview</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-print" id="scryfallPrintButton" type="button" disabled>Print</button>
+      </div>
+    </section>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
