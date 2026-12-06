@@ -1,4 +1,4 @@
-"""FastAPI server for the Phomemo Print Dialog."""
+"""FastAPI server for the Print Dialog."""
 
 import hashlib
 import io
