@@ -1,4 +1,5 @@
 import type { GattCharacteristic } from './gatt';
+import type { PrinterProfile } from './profile-types';
 
 export const MXW01_SERVICE_UUID = '0000ae30-0000-1000-8000-00805f9b34fb';
 export const MXW01_CONTROL_UUID = '0000ae01-0000-1000-8000-00805f9b34fb';
@@ -53,6 +54,22 @@ function parseNotification(data: Uint8Array): { command: number; payload: Uint8A
 }
 
 export class MXW01Protocol {
+  static readonly profiles = {
+    MXW01: {
+      family: 'MXW01',
+      printWidth: MXW01_WIDTH,
+      initCommands: new Uint8Array(),
+      finishCommands: new Uint8Array(),
+      sendProfile: null,
+    },
+  } satisfies Record<string, PrinterProfile>;
+
+  static detectProfile(deviceName: string): PrinterProfile | null {
+    return deviceName.toUpperCase().includes('MXW01')
+      ? this.profiles.MXW01
+      : null;
+  }
+
   private readonly pendingResponses = new Map<number, PendingResponse>();
   private printCompleteReceived = false;
   private printCompleteWaiter: { resolve(): void; reject(error: Error): void } | null = null;

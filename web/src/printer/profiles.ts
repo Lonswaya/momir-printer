@@ -1,65 +1,32 @@
-import {
-  CMD_FIN_M02,
-  FIN_M04,
-  INIT_M02,
-  INIT_M04,
-  SEND_PROFILES,
-  type SendProfile,
-} from './phomemo';
+import { MXW01Protocol } from './mxw01';
+import { PhomemoProtocol } from './phomemo';
+import type { PrinterProfile, PrinterProtocolProvider } from './profile-types';
 
-export type PrinterFamily = 'M02' | 'M02S' | 'M04S' | 'MXW01' | 'Unknown';
+export type PrinterFamily = string;
+export type { PrinterProfile } from './profile-types';
 
-export interface PrinterProfile {
-  family: PrinterFamily;
-  printWidth: number;
-  initCommands: Uint8Array;
-  finishCommands: Uint8Array;
-  sendProfile: SendProfile | null;
+const PRINTER_PROTOCOLS: readonly PrinterProtocolProvider[] = [
+  MXW01Protocol,
+  PhomemoProtocol,
+];
+
+export const PROFILES: Readonly<Record<string, PrinterProfile>> = Object.assign(
+  {},
+  ...PRINTER_PROTOCOLS.map(protocol => protocol.profiles),
+);
+export const PRINTER_FAMILIES: readonly PrinterFamily[] = Object.keys(PROFILES);
+
+function getDefaultProfile(): PrinterProfile {
+  for (const protocol of PRINTER_PROTOCOLS) {
+    if (protocol.defaultProfile) return protocol.defaultProfile;
+  }
+  throw new Error('No default printer profile is registered');
 }
 
-const PROFILES: Record<PrinterFamily, PrinterProfile> = {
-  M02: {
-    family: 'M02',
-    printWidth: 384,
-    initCommands: INIT_M02,
-    finishCommands: CMD_FIN_M02,
-    sendProfile: SEND_PROFILES.M02,
-  },
-  M02S: {
-    family: 'M02S',
-    printWidth: 576,
-    initCommands: INIT_M02,
-    finishCommands: CMD_FIN_M02,
-    sendProfile: SEND_PROFILES.M02S,
-  },
-  M04S: {
-    family: 'M04S',
-    printWidth: 1232,
-    initCommands: INIT_M04,
-    finishCommands: FIN_M04,
-    sendProfile: SEND_PROFILES.M04S,
-  },
-  MXW01: {
-    family: 'MXW01',
-    printWidth: 384,
-    initCommands: INIT_M02,
-    finishCommands: CMD_FIN_M02,
-    sendProfile: null,
-  },
-  Unknown: {
-    family: 'Unknown',
-    printWidth: 576,
-    initCommands: INIT_M02,
-    finishCommands: CMD_FIN_M02,
-    sendProfile: SEND_PROFILES.M02S,
-  },
-};
-
 export function detectPrinterProfile(deviceName: string): PrinterProfile {
-  const name = deviceName.toUpperCase();
-  if (name.includes('MXW01')) return PROFILES.MXW01;
-  if (name.includes('M04')) return PROFILES.M04S;
-  if (name.includes('M02S') || name.includes('M02 PRO')) return PROFILES.M02S;
-  if (name.includes('T02') || name.includes('M02')) return PROFILES.M02;
-  return PROFILES.Unknown;
+  for (const protocol of PRINTER_PROTOCOLS) {
+    const profile = protocol.detectProfile(deviceName);
+    if (profile) return profile;
+  }
+  return getDefaultProfile();
 }
