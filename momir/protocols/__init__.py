@@ -2,12 +2,13 @@
 
 from momir.printer_profiles import PrinterProfile
 from momir.protocols.base import PrinterProtocol
+from momir.protocols.mxw01_protocol import MXW01Protocol, PROFILE_MXW01
 from momir.protocols.phomemo_protocol import (
     DEFAULT_PROFILE,
     PhomemoProtocol,
 )
 
-PROTOCOL_TYPES = (PhomemoProtocol,)
+PROTOCOL_TYPES = (MXW01Protocol, PhomemoProtocol)
 DEVICE_NAMES = tuple(
     device_name
     for protocol_type in PROTOCOL_TYPES
@@ -35,10 +36,13 @@ def create_protocol(
     """Create the wire protocol selected by a printer profile."""
     if protocol_name == DEFAULT_PROFILE.protocol:
         return PhomemoProtocol(client, profile)
+    if protocol_name == PROFILE_MXW01.protocol:
+        return MXW01Protocol(client)
     raise ValueError(f"Unsupported printer protocol: {protocol_name}")
 
 
 __all__ = [
+    "MXW01Protocol",
     "PhomemoProtocol",
     "PrinterProtocol",
     "DEVICE_NAMES",

@@ -17,6 +17,7 @@ def test_protocol_registry_selects_phomemo_profiles_and_device_names():
     assert detect_profile("M02") is PROFILE_M02
     assert detect_profile(None) is DEFAULT_PROFILE
     assert get_device_names() == (
+        "MXW01",
         "M04S",
         "M04AS",
         "M02S",

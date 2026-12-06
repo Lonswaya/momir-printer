@@ -7,7 +7,7 @@ import {
   type SendProfile,
 } from './phomemo';
 
-export type PrinterFamily = 'M02' | 'M02S' | 'M04S' | 'Unknown';
+export type PrinterFamily = 'M02' | 'M02S' | 'M04S' | 'MXW01' | 'Unknown';
 
 export interface PrinterProfile {
   family: PrinterFamily;
@@ -39,6 +39,13 @@ const PROFILES: Record<PrinterFamily, PrinterProfile> = {
     finishCommands: FIN_M04,
     sendProfile: SEND_PROFILES.M04S,
   },
+  MXW01: {
+    family: 'MXW01',
+    printWidth: 384,
+    initCommands: INIT_M02,
+    finishCommands: CMD_FIN_M02,
+    sendProfile: null,
+  },
   Unknown: {
     family: 'Unknown',
     printWidth: 576,
@@ -50,6 +57,7 @@ const PROFILES: Record<PrinterFamily, PrinterProfile> = {
 
 export function detectPrinterProfile(deviceName: string): PrinterProfile {
   const name = deviceName.toUpperCase();
+  if (name.includes('MXW01')) return PROFILES.MXW01;
   if (name.includes('M04')) return PROFILES.M04S;
   if (name.includes('M02S') || name.includes('M02 PRO')) return PROFILES.M02S;
   if (name.includes('T02') || name.includes('M02')) return PROFILES.M02;
