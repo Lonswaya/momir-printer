@@ -19,7 +19,21 @@ function measureTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth:
       currentLine = test;
     } else {
       if (currentLine) lines.push(currentLine);
-      currentLine = word;
+      if (ctx.measureText(word).width <= maxWidth) {
+        currentLine = word;
+      } else {
+        let fragment = '';
+        for (const character of word) {
+          const testFragment = `${fragment}${character}`;
+          if (fragment && ctx.measureText(testFragment).width > maxWidth) {
+            lines.push(fragment);
+            fragment = character;
+          } else {
+            fragment = testFragment;
+          }
+        }
+        currentLine = fragment;
+      }
     }
   }
   if (currentLine) lines.push(currentLine);
@@ -31,13 +45,31 @@ export function renderCardToCanvas(card: Creature, artImage: ImageBitmap | null)
   const measure = document.createElement('canvas');
   const measureContext = getContext(measure);
 
-  const nameFont = 'bold 36px sans-serif';
-  const typeFont = '26px sans-serif';
-  const textFont = '24px sans-serif';
-  const ptFont = 'bold 34px sans-serif';
+  const nameFontSize = 36;
+  const nameLinePadding = 8;
+  const nameLineHeight = nameFontSize + nameLinePadding;
+  const nameFont = `bold ${nameFontSize}px sans-serif`;
+  const typeFontSize = 26;
+  const typePadding = 6;
+  const typeHeight = typeFontSize + typePadding;
+  const typeFont = `${typeFontSize}px sans-serif`;
+  const textFontSize = 24;
+  const textLinePadding = 4;
+  const textFont = `${textFontSize}px sans-serif`;
+  const ptFontSize = 34;
+  const ptPadding = 8;
+  const ptFont = `bold ${ptFontSize}px sans-serif`;
+  const separatorHeight = 1;
+  const sectionPadding = 6;
+  const manaNameGap = 12;
+  const bottomPadding = 4;
 
   measureContext.font = nameFont;
-  const nameHeight = 36 + 8;
+  const mana = card.m || '';
+  const manaWidth = mana ? measureContext.measureText(mana).width : 0;
+  const maxNameWidth = mana ? renderContent - manaWidth - manaNameGap : renderContent;
+  const nameLines = measureTextLines(measureContext, card.n, maxNameWidth);
+  const nameHeight = nameLineHeight * nameLines.length;
 
   let artHeight = 0;
   if (artImage) {
@@ -45,7 +77,6 @@ export function renderCardToCanvas(card: Creature, artImage: ImageBitmap | null)
   }
 
   measureContext.font = typeFont;
-  const typeHeight = 26 + 6;
 
   measureContext.font = textFont;
   let rulesHeight = 0;
@@ -54,16 +85,17 @@ export function renderCardToCanvas(card: Creature, artImage: ImageBitmap | null)
     for (const paragraph of card.x.split('\n')) {
       rulesLines.push(...measureTextLines(measureContext, paragraph, renderContent));
     }
-    rulesHeight = (24 + 4) * rulesLines.length + 6 + 1 + 6;
+    rulesHeight = (textFontSize + textLinePadding) * rulesLines.length
+      + sectionPadding + separatorHeight + sectionPadding;
   }
 
-  const ptHeight = card.p && card.h ? 34 + 8 : 0;
-  const totalHeight = nameHeight + 1 + 6
-    + (artHeight ? artHeight + 6 + 1 + 6 : 0)
-    + typeHeight + 1 + 6
+  const ptHeight = card.p && card.h ? ptFontSize + ptPadding : 0;
+  const totalHeight = nameHeight + separatorHeight + sectionPadding
+    + (artHeight ? artHeight + sectionPadding + separatorHeight + sectionPadding : 0)
+    + typeHeight + separatorHeight + sectionPadding
     + rulesHeight
     + ptHeight
-    + 4;
+    + bottomPadding;
 
   const canvas = document.createElement('canvas');
   canvas.width = RENDER_WIDTH;
@@ -77,55 +109,49 @@ export function renderCardToCanvas(card: Creature, artImage: ImageBitmap | null)
   let y = 0;
 
   context.font = nameFont;
-  const mana = card.m || '';
   if (mana) {
     const manaWidth = context.measureText(mana).width;
-    context.fillText(mana, RENDER_WIDTH - PADDING - manaWidth, y + 36);
-    const maxNameWidth = renderContent - manaWidth - 12;
-    let displayName = card.n;
-    while (context.measureText(displayName).width > maxNameWidth && displayName.length > 1) {
-      displayName = displayName.slice(0, -1);
-    }
-    context.fillText(displayName, PADDING, y + 36);
-  } else {
-    context.fillText(card.n, PADDING, y + 36);
+    context.fillText(mana, RENDER_WIDTH - PADDING - manaWidth, y + nameFontSize);
   }
+  nameLines.forEach((line, index) => {
+    context.fillText(line, PADDING, y + nameFontSize + index * nameLineHeight);
+  });
   y += nameHeight;
 
-  context.fillRect(PADDING, y, renderContent, 1);
-  y += 1 + 6;
+  context.fillRect(PADDING, y, renderContent, separatorHeight);
+  y += separatorHeight + sectionPadding;
 
   if (artImage) {
     const imageHeight = Math.round(RENDER_WIDTH * artImage.height / artImage.width);
     context.drawImage(artImage, 0, y, RENDER_WIDTH, imageHeight);
-    y += imageHeight + 6;
-    context.fillRect(PADDING, y, renderContent, 1);
-    y += 1 + 6;
+    y += imageHeight + sectionPadding;
+    context.fillRect(PADDING, y, renderContent, separatorHeight);
+    y += separatorHeight + sectionPadding;
   }
 
   context.font = typeFont;
-  context.fillText(card.t, PADDING, y + 26);
+  context.fillText(card.t, PADDING, y + typeFontSize);
   y += typeHeight;
 
-  context.fillRect(PADDING, y, renderContent, 1);
-  y += 1 + 6;
+  context.fillRect(PADDING, y, renderContent, separatorHeight);
+  y += separatorHeight + sectionPadding;
 
   if (rulesLines.length > 0 && card.x) {
     context.font = textFont;
     for (const line of rulesLines) {
-      context.fillText(line, PADDING, y + 24);
-      y += 24 + 4;
+      context.fillText(line, PADDING, y + textFontSize);
+      y += textFontSize + textLinePadding;
     }
-    y += 6;
-    context.fillRect(PADDING, y, renderContent, 1);
-    y += 1 + 6;
+    y += sectionPadding;
+    context.fillRect(PADDING, y, renderContent, separatorHeight);
+    y += separatorHeight + sectionPadding;
   }
 
   if (card.p && card.h) {
     context.font = ptFont;
     const ptText = `${card.p} / ${card.h}`;
     const ptWidth = context.measureText(ptText).width;
-    context.fillText(ptText, RENDER_WIDTH - PADDING - ptWidth, y + 34);
+    context.fillText(ptText, RENDER_WIDTH - PADDING - ptWidth, y + ptFontSize);
   }
 
   return canvas;
