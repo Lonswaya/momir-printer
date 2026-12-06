@@ -1,10 +1,17 @@
-export interface Creature {
+export interface PrintableCard {
   n: string;
   t: string;
-  p: string | number;
-  h: string | number;
+  p?: string | number;
+  h?: string | number;
   x: string;
   m: string;
+  imageUrl?: string;
+  artCropUrl?: string;
+}
+
+export interface Creature extends PrintableCard {
+  p: string | number;
+  h: string | number;
   f?: boolean;
 }
 

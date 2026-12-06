@@ -45,6 +45,39 @@ h1 { margin-bottom: 16px; font-size: 24px; }
 .tool-panel[hidden] { display: none; }
 .tool-panel h2 { margin-bottom: 16px; font-size: 20px; }
 .tool-panel > p { color: #aaa; font-size: 14px; text-align: center; }
+.search-form {
+  display: flex; align-items: flex-end; gap: 8px;
+  width: min(100%, 500px); margin-bottom: 8px;
+}
+.search-field {
+  display: flex; flex: 1; flex-direction: column; gap: 6px;
+  min-width: 0; color: #aaa; font-size: 14px;
+}
+.search-field input {
+  width: 100%; min-width: 0; padding: 10px 12px;
+  border: 1px solid #333; border-radius: 8px;
+  background: #16213e; color: #eee; font-size: 16px;
+}
+.search-field input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.btn-search { border: 1px solid #333; background: #16213e; color: #eee; }
+.btn-search:hover:not(:disabled) { border-color: #60a5fa; background: #1a3a5c; }
+.search-message {
+  min-height: 20px; margin-bottom: 10px;
+  color: #aaa; font-size: 14px; text-align: center;
+}
+.search-results {
+  width: min(100%, 500px); max-height: 240px; margin-bottom: 16px;
+  overflow-y: auto; list-style: none;
+}
+.search-results li + li { margin-top: 4px; }
+.search-result {
+  width: 100%; padding: 8px 12px; border: 1px solid #333;
+  border-radius: 6px; background: #16213e; color: #eee;
+  text-align: left; cursor: pointer;
+}
+.search-result:hover, .search-result:focus-visible {
+  border-color: #60a5fa; background: #1a3a5c;
+}
 .loading { color: #666; font-size: 14px; margin-bottom: 16px; }
 .mv-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; justify-content: center; max-width: 500px; }
 .mv-btn {

@@ -1,7 +1,13 @@
-import { getRandomCreature, loadCreatures, scryfallImageUrl } from './cardData';
+import {
+  getRandomCreature,
+  loadCreatures,
+  searchScryfallCards,
+  scryfallImageUrl,
+  type ScryfallSearchResult,
+} from './cardData';
 import { PrinterController } from './printer/controller';
 import { loadSettings, saveSettings } from './settings';
-import type { Creature, CreatureBuckets, PrinterState } from './types';
+import type { Creature, CreatureBuckets, PrintableCard, PrinterState } from './types';
 import './style.css';
 
 function getElement<T extends HTMLElement>(id: string): T {
@@ -34,6 +40,13 @@ const mvPicker = getElement<HTMLDivElement>('mvPicker');
 const cardArea = getElement<HTMLDivElement>('cardArea');
 const rollButton = getElement<HTMLButtonElement>('rollBtn');
 const printButton = getElement<HTMLButtonElement>('printBtn');
+const scryfallSearchForm = getElement<HTMLFormElement>('scryfallSearchForm');
+const scryfallQuery = getElement<HTMLInputElement>('scryfallQuery');
+const scryfallSearchButton = getElement<HTMLButtonElement>('scryfallSearchButton');
+const scryfallMessage = getElement<HTMLDivElement>('scryfallMessage');
+const scryfallResults = getElement<HTMLUListElement>('scryfallResults');
+const scryfallCardArea = getElement<HTMLDivElement>('scryfallCardArea');
+const scryfallPrintButton = getElement<HTMLButtonElement>('scryfallPrintButton');
 const autoPrintInput = getElement<HTMLInputElement>('autoPrint');
 const includeFunnyInput = getElement<HTMLInputElement>('includeFunny');
 const printArtInput = getElement<HTMLInputElement>('printArt');
@@ -49,6 +62,8 @@ hidePreviewInput.checked = settings.hidePreview;
 let creaturesDB: CreatureBuckets | null = null;
 let selectedManaValue: number | null = null;
 let currentCard: Creature | null = null;
+let selectedScryfallCard: PrintableCard | null = null;
+let searchAbortController: AbortController | null = null;
 
 function showMessage(text: string): void {
   message.textContent = text;
@@ -59,6 +74,7 @@ function updatePrinterUI(state: PrinterState): void {
   statusText.textContent = state.charAt(0).toUpperCase() + state.slice(1);
   connectButton.disabled = isIOS || state === 'connecting';
   printButton.disabled = isIOS || !currentCard || state !== 'ready';
+  scryfallPrintButton.disabled = isIOS || !selectedScryfallCard || state !== 'ready';
 }
 
 const printer = new PrinterController({
@@ -81,13 +97,17 @@ function toggleInfo(): void {
   infoOverlay.classList.toggle('open');
 }
 
-function showCard(card: Creature | null): void {
-  cardArea.replaceChildren();
+function showCard(
+  card: PrintableCard | null,
+  target: HTMLDivElement = cardArea,
+  emptyText = 'No creatures at this mana value',
+): void {
+  target.replaceChildren();
   if (!card) {
     const emptyMessage = document.createElement('p');
     emptyMessage.className = 'empty-state';
-    emptyMessage.textContent = 'No creatures at this mana value';
-    cardArea.append(emptyMessage);
+    emptyMessage.textContent = emptyText;
+    target.append(emptyMessage);
     return;
   }
 
@@ -95,7 +115,7 @@ function showCard(card: Creature | null): void {
   image.className = 'card-img';
   image.alt = card.n;
   image.crossOrigin = 'anonymous';
-  image.src = scryfallImageUrl(card.n);
+  image.src = card.imageUrl ?? scryfallImageUrl(card.n);
   image.addEventListener('error', () => {
     image.style.display = 'none';
   }, { once: true });
@@ -108,19 +128,19 @@ function showCard(card: Creature | null): void {
   type.className = 'card-type';
   type.textContent = card.t;
 
-  cardArea.append(image, name, type);
+  target.append(image, name, type);
   if (card.x) {
     const rulesText = document.createElement('div');
     rulesText.className = 'card-text';
     rulesText.textContent = card.x;
-    cardArea.append(rulesText);
+    target.append(rulesText);
   }
 
   if (card.p && card.h) {
     const powerToughness = document.createElement('div');
     powerToughness.className = 'card-pt';
     powerToughness.textContent = `${card.p} / ${card.h}`;
-    cardArea.append(powerToughness);
+    target.append(powerToughness);
   }
 }
 
@@ -176,6 +196,67 @@ async function roll(): Promise<void> {
   }
 }
 
+function displayScryfallResults(results: ScryfallSearchResult[]): void {
+  scryfallResults.replaceChildren();
+  for (const result of results) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.className = 'search-result';
+    const setDetails = [result.setName, result.collectorNumber]
+      .filter(Boolean)
+      .join(' · ');
+    button.textContent = setDetails ? `${result.card.n} — ${setDetails}` : result.card.n;
+    button.addEventListener('click', () => {
+      selectedScryfallCard = result.card;
+      showCard(result.card, scryfallCardArea);
+      scryfallMessage.textContent = `Selected ${result.card.n}`;
+      updatePrinterUI(printer.state);
+    });
+    item.append(button);
+    scryfallResults.append(item);
+  }
+}
+
+async function searchScryfall(): Promise<void> {
+  searchAbortController?.abort();
+  searchAbortController = null;
+
+  const query = scryfallQuery.value.trim();
+  scryfallResults.replaceChildren();
+  selectedScryfallCard = null;
+  showCard(null, scryfallCardArea, 'Select a search result to preview');
+  updatePrinterUI(printer.state);
+
+  if (!query) {
+    scryfallMessage.textContent = 'Enter a card name or Scryfall query.';
+    scryfallSearchButton.disabled = false;
+    return;
+  }
+
+  const controller = new AbortController();
+  searchAbortController = controller;
+  scryfallSearchButton.disabled = true;
+  scryfallMessage.textContent = 'Searching Scryfall...';
+
+  try {
+    const results = await searchScryfallCards(query, controller.signal);
+    if (searchAbortController !== controller) return;
+    displayScryfallResults(results);
+    scryfallMessage.textContent = results.length
+      ? `${results.length} results. Select a card to preview it.`
+      : 'No matching cards found.';
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    scryfallMessage.textContent = `Search failed: ${error instanceof Error ? error.message : String(error)}`;
+    console.error('Scryfall search failed:', error);
+  } finally {
+    if (searchAbortController === controller) {
+      searchAbortController = null;
+      scryfallSearchButton.disabled = false;
+    }
+  }
+}
+
 for (let manaValue = 0; manaValue <= 16; manaValue++) {
   const button = document.createElement('button');
   button.className = 'mv-btn';
@@ -217,6 +298,13 @@ connectButton.addEventListener('click', () => void printer.connect());
 rollButton.addEventListener('click', () => void roll());
 printButton.addEventListener('click', () => {
   if (currentCard) void printer.printCard(currentCard, settings);
+});
+scryfallSearchForm.addEventListener('submit', event => {
+  event.preventDefault();
+  void searchScryfall();
+});
+scryfallPrintButton.addEventListener('click', () => {
+  if (selectedScryfallCard) void printer.printCard(selectedScryfallCard, settings);
 });
 for (const input of [autoPrintInput, includeFunnyInput, printArtInput, hidePreviewInput]) {
   input.addEventListener('change', saveCurrentSettings);

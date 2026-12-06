@@ -91,7 +91,21 @@
 
     <section id="card-search-tool" class="tool-panel" role="tabpanel" aria-labelledby="card-search-tab" tabindex="0" hidden>
       <h2 id="card-search-title">Card Search</h2>
-      <p>Card search is a placeholder for a future tool.</p>
+      <form class="search-form" id="scryfallSearchForm">
+        <label class="search-field" for="scryfallQuery">
+          Search Scryfall
+          <input id="scryfallQuery" name="q" type="search" autocomplete="off" placeholder="Card name or query" />
+        </label>
+        <button class="btn btn-search" id="scryfallSearchButton" type="submit">Search</button>
+      </form>
+      <div class="search-message" id="scryfallMessage" role="status" aria-live="polite">Search by card name or Scryfall query.</div>
+      <ul class="search-results" id="scryfallResults" aria-label="Scryfall search results"></ul>
+      <div class="card-area" id="scryfallCardArea">
+        <p class="empty-state">Select a search result to preview</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-print" id="scryfallPrintButton" type="button" disabled>Print</button>
+      </div>
     </section>
 
     <script type="module" src="/src/main.ts"></script>

@@ -1,4 +1,4 @@
-import type { Creature } from './types';
+import type { PrintableCard } from './types';
 
 const RENDER_WIDTH = 576;
 const PADDING = 12;
@@ -26,7 +26,7 @@ function measureTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth:
   return lines.length ? lines : [''];
 }
 
-export function renderCardToCanvas(card: Creature, artImage: ImageBitmap | null): HTMLCanvasElement {
+export function renderCardToCanvas(card: PrintableCard, artImage: ImageBitmap | null): HTMLCanvasElement {
   const renderContent = RENDER_WIDTH - PADDING * 2;
   const measure = document.createElement('canvas');
   const measureContext = getContext(measure);
