@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
         await printer.disconnect()
 
 
-app = FastAPI(title="Phomemo Print Dialog", lifespan=lifespan)
+app = FastAPI(title="Print Dialog", lifespan=lifespan)
 
 
 class PreviewRequest(BaseModel):
