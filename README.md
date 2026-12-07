@@ -34,7 +34,7 @@ settings first (code: `0000` or `1234`).
 
 - **M02 family** (M02, M02S, M02 Pro, T02): Standard ESC/POS init (`ESC @`) + Phomemo proprietary preamble (`1F 11 02 04`, `1F 11 24 00`). 512-byte BLE chunks.
 - **M04S family** (M04S, M04AS): Different init sequence with density/heat matching (`1F 11 02 04` + `1F 11 37 96`), continuous media mode (`1F 11 0B`), raw compression (`1F 11 35 00`). **205-byte BLE chunks** (must not exceed MTU-3 = 244; 205 is the confirmed safe size from BTSnoop analysis). 3 chunks per burst with 50ms delay.
-- **MXW01**: Uses the `AE01` control channel, `AE02` notifications, and `AE03` image-data channel. It has a dedicated framed-command and 384-dot raster protocol; it does not use ESC/POS. The web app caps image writes at 128 bytes and spaces them by 50ms for reliable BLE transfer.
+- **MXW01**: Uses the `AE01` control channel, `AE02` notifications, and `AE03` image-data channel. It has a dedicated framed-command and 384-dot raster protocol; it does not use ESC/POS. The web app sends one 48-byte raster row per unacknowledged image write, with a 50ms delay between writes.
 - Wide printers (M04S/M04AS) automatically rotate the card landscape and center it on the 110mm paper.
 - The official Phomemo app uses L2CAP CoC for faster transfer, which is not available via Web Bluetooth or Python/bleak on macOS. GATT write-without-response is the fallback.
 

@@ -8,7 +8,7 @@ export const MXW01_NOTIFY_UUID = '0000ae02-0000-1000-8000-00805f9b34fb';
 export const MXW01_DATA_UUID = '0000ae03-0000-1000-8000-00805f9b34fb';
 export const MXW01_WIDTH = 384;
 
-const DATA_CHUNK_LIMIT = 128;
+const DATA_CHUNK_SIZE = MXW01_WIDTH / 8;
 const DATA_CHUNK_DELAY = 50;
 const RESPONSE_TIMEOUT = 5000;
 const CMD_GET_STATUS = 0xa1;
@@ -260,8 +260,9 @@ export class MXW01Protocol implements PrinterProtocol {
 
     const reportedLimit = Number(imageData.maxWriteValueLength);
     const chunkSize = Number.isFinite(reportedLimit) && reportedLimit > 0
-      ? Math.min(Math.floor(reportedLimit), DATA_CHUNK_LIMIT)
-      : DATA_CHUNK_LIMIT;
+      ? Math.min(Math.floor(reportedLimit), DATA_CHUNK_SIZE)
+      : DATA_CHUNK_SIZE;
+    const transferStartedAt = Date.now();
 
     for (let offset = 0; offset < data.length; offset += chunkSize) {
       const chunk = data.slice(offset, offset + chunkSize);
@@ -269,11 +270,12 @@ export class MXW01Protocol implements PrinterProtocol {
         await imageData.writeValueWithoutResponse(chunk);
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
+        const elapsedSeconds = ((Date.now() - transferStartedAt) / 1000).toFixed(1);
         console.error(
-          `MXW01 GATT image write failed at byte ${offset} (${chunk.length}-byte chunk of ${data.length})`,
+          `MXW01 GATT image write failed at byte ${offset} (${chunk.length}-byte chunk of ${data.length}, after ${elapsedSeconds}s)`,
           error,
         );
-        throw new Error(`MXW01 image write failed at byte ${offset} (${chunk.length}-byte chunk): ${detail}`);
+        throw new Error(`MXW01 image write failed at byte ${offset} (${chunk.length}-byte chunk, after ${elapsedSeconds}s): ${detail}`);
       }
       await sleep(DATA_CHUNK_DELAY);
     }
